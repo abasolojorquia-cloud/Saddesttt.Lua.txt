@@ -1,0 +1,389 @@
+-- // Load Rayfield
+local Rayfield = loadstring(game:HttpGet('https://sirius.menu/rayfield'))()
+
+-- // Create Window
+local Window = Rayfield:CreateWindow({
+    Name = "Saddest",
+    LoadingTitle = "Loading...",
+    LoadingSubtitle = "Saddest",
+    ConfigurationSaving = {
+        Enabled = true,
+        FolderName = "MyGameUI",
+        FileName = "VisualConfig"
+    },
+    KeySystem = false
+})
+
+-- // Services
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local LocalPlayer = Players.LocalPlayer
+
+----------------------------------------------------------------
+-- Visual Tab
+----------------------------------------------------------------
+local TabVisual = Window:CreateTab("Visual", 4483362458)
+
+-- Variables
+local ESP_ENABLED = false
+local ESP_COLOR = Color3.fromRGB(255, 0, 0)
+local ESP_NAME = true
+local ESP_HEALTH = true
+
+----------------------------------------------------------------
+-- ESP Toggles
+----------------------------------------------------------------
+TabVisual:CreateToggle({
+    Name = "ESP Boxes",
+    CurrentValue = false,
+    Callback = function(value)
+        ESP_ENABLED = value
+    end
+})
+
+TabVisual:CreateColorPicker({
+    Name = "ESP Color",
+    Color = ESP_COLOR,
+    Callback = function(color)
+        ESP_COLOR = color
+    end
+})
+
+TabVisual:CreateToggle({
+    Name = "ESP Names",
+    CurrentValue = true,
+    Callback = function(value)
+        ESP_NAME = value
+    end
+})
+
+TabVisual:CreateToggle({
+    Name = "ESP Health",
+    CurrentValue = true,
+    Callback = function(value)
+        ESP_HEALTH = value
+    end
+})
+
+----------------------------------------------------------------
+-- ESP Drawing System
+----------------------------------------------------------------
+local function createESP(player)
+    if player == LocalPlayer then return end
+
+    -- ESP Box
+    local box = Drawing.new("Square")
+    box.Visible = false
+    box.Thickness = 2
+    box.Filled = false
+
+    -- ESP Name
+    local nameTag = Drawing.new("Text")
+    nameTag.Size = 16
+    nameTag.Center = true
+    nameTag.Outline = true
+    nameTag.Visible = false
+
+    -- ESP Health
+    local healthTag = Drawing.new("Text")
+    healthTag.Size = 14
+    healthTag.Center = true
+    healthTag.Outline = true
+    healthTag.Visible = false
+
+    RunService.RenderStepped:Connect(function()
+        if ESP_ENABLED and player.Character and player.Character:FindFirstChild("HumanoidRootPart") then
+            local hrp = player.Character.HumanoidRootPart
+            local humanoid = player.Character:FindFirstChildOfClass("Humanoid")
+            local pos, onScreen = workspace.CurrentCamera:WorldToViewportPoint(hrp.Position)
+
+            if onScreen then
+                -- Box
+                box.Size = Vector2.new(50, 100)
+                box.Position = Vector2.new(pos.X - 25, pos.Y - 50)
+                box.Color = ESP_COLOR
+                box.Visible = true
+
+                -- Name
+                if ESP_NAME then
+                    nameTag.Position = Vector2.new(pos.X, pos.Y - 65)
+                    nameTag.Text = player.Name
+                    nameTag.Color = ESP_COLOR
+                    nameTag.Visible = true
+                else
+                    nameTag.Visible = false
+                end
+
+                -- Health
+                if ESP_HEALTH and humanoid then
+                    healthTag.Position = Vector2.new(pos.X, pos.Y + 60)
+                    healthTag.Text = "HP: " .. math.floor(humanoid.Health)
+                    healthTag.Color = Color3.fromRGB(0, 255, 0)
+                    healthTag.Visible = true
+                else
+                    healthTag.Visible = false
+                end
+            else
+                box.Visible = false
+                nameTag.Visible = false
+                healthTag.Visible = false
+            end
+        else
+            box.Visible = false
+            nameTag.Visible = false
+            healthTag.Visible = false
+        end
+    end)
+end
+
+for _,plr in pairs(Players:GetPlayers()) do
+    if plr ~= LocalPlayer then
+        createESP(plr)
+    end
+end
+
+Players.PlayerAdded:Connect(createESP)
+
+
+-- // Tabs
+local AimbotTab = Window:CreateTab("Aimbot", 4483362458)
+
+-- Services
+local Players = game:GetService("Players")
+local LocalPlayer = Players.LocalPlayer
+local Camera = workspace.CurrentCamera
+local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
+
+-- Variables
+local AimAssistEnabled = false
+local FOVEnabled = false
+local FOVRadius = 150
+local Smoothness = 0.15
+local FOVCircle
+local HoldingMouse2 = false
+
+-- Function: Create FOV Circle
+local function createFOVCircle()
+    if FOVCircle then FOVCircle:Remove() end
+    local circle = Drawing.new("Circle")
+    circle.Thickness = 2
+    circle.NumSides = 64
+    circle.Radius = FOVRadius
+    circle.Filled = false
+    circle.Visible = FOVEnabled
+    circle.Color = Color3.fromRGB(0, 255, 0) -- Green FOV Circle
+    circle.Transparency = 1
+    FOVCircle = circle
+end
+
+-- Detect Right Mouse Button (MouseButton2)
+UserInputService.InputBegan:Connect(function(input, gpe)
+    if not gpe and input.UserInputType == Enum.UserInputType.MouseButton2 then
+        HoldingMouse2 = true
+    end
+end)
+
+UserInputService.InputEnded:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseButton2 then
+        HoldingMouse2 = false
+    end
+end)
+
+-- Function: Get Closest Player (Head only)
+local function getClosestPlayerHead()
+    local closest = nil
+    local shortestDistance = FOVRadius
+    local mousePos = UserInputService:GetMouseLocation()
+
+    for _, plr in ipairs(Players:GetPlayers()) do
+        if plr ~= LocalPlayer and plr.Character and plr.Character:FindFirstChild("Head") then
+            local head = plr.Character.Head
+            local vector, onScreen = Camera:WorldToViewportPoint(head.Position)
+            if onScreen then
+                local dist = (Vector2.new(vector.X, vector.Y) - mousePos).Magnitude
+                if dist < shortestDistance then
+                    shortestDistance = dist
+                    closest = head
+                end
+            end
+        end
+    end
+    return closest
+end
+
+-- Function: Aim Assist Logic
+RunService.RenderStepped:Connect(function()
+    if FOVCircle then
+        FOVCircle.Position = UserInputService:GetMouseLocation()
+        FOVCircle.Visible = FOVEnabled
+        FOVCircle.Radius = FOVRadius
+    end
+
+    if AimAssistEnabled and HoldingMouse2 then
+        local targetHead = getClosestPlayerHead()
+        if targetHead then
+            local targetPos = Camera:WorldToViewportPoint(targetHead.Position)
+            local mousePos = UserInputService:GetMouseLocation()
+
+            -- Smooth mouse movement toward head
+            local moveVector = Vector2.new(targetPos.X, targetPos.Y) - mousePos
+            mousemoverel(moveVector.X * Smoothness, moveVector.Y * Smoothness)
+        end
+    end
+end)
+
+-- Toggle: Aim Assist
+AimbotTab:CreateToggle({
+    Name = "Enable Aim Assist (Head, Hold Mouse2)",
+    CurrentValue = false,
+    Callback = function(Value)
+        AimAssistEnabled = Value
+    end
+})
+
+-- Toggle: FOV Circle
+AimbotTab:CreateToggle({
+    Name = "Enable FOV Circle",
+    CurrentValue = false,
+    Callback = function(Value)
+        FOVEnabled = Value
+        if not FOVCircle then createFOVCircle() end
+    end
+})
+
+-- Slider: FOV Size
+AimbotTab:CreateSlider({
+    Name = "FOV Size",
+    Range = {50, 500},
+    Increment = 10,
+    CurrentValue = 150,
+    Callback = function(Value)
+        FOVRadius = Value
+    end
+})
+
+-- Slider: Aim Smoothness
+AimbotTab:CreateSlider({
+    Name = "Aim Smoothness",
+    Range = {1, 50},
+    Increment = 1,
+    CurrentValue = 15,
+    Callback = function(Value)
+        Smoothness = Value / 100
+    end
+})
+
+
+-- // Create Tab
+local Tab = Window:CreateTab("Combat", 4483362458)
+Tab:CreateSection("Hitbox Extender & FOV Circle")
+
+-- Services
+local Players = game:GetService("Players")
+local LocalPlayer = Players.LocalPlayer
+local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
+
+-- Variables
+local HitboxEnabled = false
+local HitboxSize = Vector3.new(10, 10, 10)
+local DefaultHRPSize = Vector3.new(2, 2, 1)
+
+local FOVCircle
+local FOVEnabled = false
+local FOVRadius = 150
+
+-- Function: Update Hitboxes
+local function updateHitboxes()
+    for _, plr in ipairs(Players:GetPlayers()) do
+        if plr ~= LocalPlayer and plr.Character and plr.Character:FindFirstChild("HumanoidRootPart") then
+            local root = plr.Character.HumanoidRootPart
+            if HitboxEnabled then
+                root.Size = HitboxSize
+                root.Transparency = 0.6
+                root.Color = Color3.fromRGB(nil)
+                root.Material = Enum.Material.Neon
+                root.CanCollide = false
+            else
+                root.Size = DefaultHRPSize
+                root.Transparency = 1
+            end
+        end
+    end
+end
+
+-- Function: Create FOV Circle
+local function createFOVCircle()
+    if FOVCircle then FOVCircle:Remove() end
+    local circle = Drawing.new("Circle")
+    circle.Thickness = 2
+    circle.NumSides = 64
+    circle.Radius = FOVRadius
+    circle.Filled = false
+    circle.Visible = FOVEnabled
+    circle.Color = Color3.fromRGB(0, 255, 0)
+    circle.Transparency = 1
+    FOVCircle = circle
+end
+
+-- Update FOV Circle
+RunService.RenderStepped:Connect(function()
+    if FOVCircle then
+        FOVCircle.Position = UserInputService:GetMouseLocation()
+        FOVCircle.Visible = FOVEnabled
+        FOVCircle.Radius = FOVRadius
+    end
+end)
+
+-- Toggle: Hitbox Extender
+Tab:CreateToggle({
+    Name = "Enable Hitbox Extender",
+    CurrentValue = false,
+    Callback = function(Value)
+        HitboxEnabled = Value
+        updateHitboxes()
+    end
+})
+
+-- Slider: Hitbox Size
+Tab:CreateSlider({
+    Name = "Hitbox Size",
+    Range = {3, 20},
+    Increment = 1,
+    CurrentValue = 5,
+    Callback = function(Value)
+        HitboxSize = Vector3.new(Value, Value, Value)
+        if HitboxEnabled then updateHitboxes() end
+    end
+})
+
+-- Toggle: FOV Circle
+Tab:CreateToggle({
+    Name = "Enable FOV Circle",
+    CurrentValue = false,
+    Callback = function(Value)
+        FOVEnabled = Value
+        if not FOVCircle then createFOVCircle() end
+    end
+})
+
+-- Slider: FOV Radius
+Tab:CreateSlider({
+    Name = "FOV Circle Radius",
+    Range = {50, 500},
+    Increment = 10,
+    CurrentValue = 150,
+    Callback = function(Value)
+        FOVRadius = Value
+    end
+})
+
+-- Button: Reset Hitboxes
+Tab:CreateButton({
+    Name = "Reset Hitboxes",
+    Callback = function()
+        HitboxEnabled = false
+        updateHitboxes()
+    end
+})
